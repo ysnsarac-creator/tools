@@ -1,0 +1,168 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>Kündigungsschreiben Generator</title>
+  <style>
+    body{font-family:system-ui,-apple-system,Segoe UI,Roboto,Arial,sans-serif;margin:24px;max-width:980px}
+    .grid{display:grid;grid-template-columns:1fr 1fr;gap:16px}
+    label{display:block;font-size:14px;margin-top:10px}
+    input,textarea,select{width:100%;padding:10px;border:1px solid #ccc;border-radius:10px}
+    textarea{min-height:120px}
+    .box{border:1px solid #e5e5e5;border-radius:16px;padding:16px}
+    button{padding:10px 14px;border:0;border-radius:12px;cursor:pointer}
+    .row{display:flex;gap:10px;flex-wrap:wrap;margin-top:12px}
+    .muted{color:#666;font-size:13px}
+    pre{white-space:pre-wrap;word-break:break-word;background:#fafafa;border:1px solid #eee;border-radius:12px;padding:12px}
+  </style>
+</head>
+<body>
+  <h1>Kündigungsschreiben Generator</h1>
+  <p class="muted">Hinweis: Das ist keine Rechtsberatung. Prüfe Fristen/Vertragsdaten und passe Text ggf. an.</p>
+
+  <div class="grid">
+    <div class="box">
+      <h2>Eingaben</h2>
+
+      <label>Dein Name</label>
+      <input id="name" placeholder="Vorname Nachname" />
+
+      <label>Deine Adresse</label>
+      <textarea id="addr" placeholder="Straße Hausnr&#10;PLZ Ort"></textarea>
+
+      <label>Empfänger (Firma/Vertragspartner)</label>
+      <input id="company" placeholder="Firma / Anbieter" />
+
+      <label>Empfänger-Adresse</label>
+      <textarea id="companyAddr" placeholder="Straße Hausnr&#10;PLZ Ort"></textarea>
+
+      <label>Kundennummer / Vertragsnummer (optional)</label>
+      <input id="cust" placeholder="z. B. 123456" />
+
+      <label>Kündigungsart</label>
+      <select id="type">
+        <option value="fristgerecht">fristgerecht zum nächstmöglichen Zeitpunkt</option>
+        <option value="zum_datum">zum folgenden Datum</option>
+      </select>
+
+      <label>Kündigungsdatum (nur wenn „zum Datum“)</label>
+      <input id="date" type="date" />
+
+      <label>Produkt/Vertrag (optional, z. B. Fitnessstudio, Handyvertrag)</label>
+      <input id="product" placeholder="z. B. Fitnessstudio-Mitgliedschaft" />
+
+      <div class="row">
+        <button id="copyBtn">Text kopieren</button>
+        <button id="downloadBtn">Als .txt herunterladen</button>
+        <button id="resetBtn" type="button">Zurücksetzen</button>
+      </div>
+    </div>
+
+    <div class="box">
+      <h2>Vorschau</h2>
+      <pre id="out"></pre>
+    </div>
+  </div>
+
+<script>
+  const el = (id) => document.getElementById(id);
+
+  function formatDateISOToDE(iso) {
+    if (!iso) return "";
+    const d = new Date(iso + "T00:00:00");
+    const dd = String(d.getDate()).padStart(2, "0");
+    const mm = String(d.getMonth()+1).padStart(2, "0");
+    const yyyy = d.getFullYear();
+    return `${dd}.${mm}.${yyyy}`;
+  }
+
+  function todayDE() {
+    const d = new Date();
+    const dd = String(d.getDate()).padStart(2,"0");
+    const mm = String(d.getMonth()+1).padStart(2,"0");
+    const yyyy = d.getFullYear();
+    return `${dd}.${mm}.${yyyy}`;
+  }
+
+  function buildText() {
+    const name = el("name").value.trim();
+    const addr = el("addr").value.trim();
+    const company = el("company").value.trim();
+    const companyAddr = el("companyAddr").value.trim();
+    const cust = el("cust").value.trim();
+    const type = el("type").value;
+    const date = el("date").value;
+    const product = el("product").value.trim();
+
+    const headerLeft = [name, addr].filter(Boolean).join("\n");
+    const headerRight = [company, companyAddr].filter(Boolean).join("\n");
+
+    const betref = `Betreff: Kündigung${product ? " – " + product : ""}`;
+    const kundennr = cust ? ` mit der Kundennummer/Vertragsnummer ${cust}` : "";
+
+    let kuendigungsSatz = "hiermit kündige ich meinen Vertrag" + kundennr + " fristgerecht zum nächstmöglichen Zeitpunkt.";
+    if (type === "zum_datum") {
+      const d = formatDateISOToDE(date);
+      kuendigungsSatz = `hiermit kündige ich meinen Vertrag${kundennr} zum ${d || "[Datum eintragen]"}.`;
+    }
+
+    const text =
+`${headerLeft}
+
+${headerRight}
+
+${todayDE()}
+
+${betref}
+
+Sehr geehrte Damen und Herren,
+
+${kuendigungsSatz}
+
+Bitte bestätigen Sie mir die Kündigung schriftlich unter Angabe des Beendigungszeitpunkts.
+
+Mit freundlichen Grüßen
+
+${name || "[Name]"}`;
+
+    el("out").textContent = text;
+    return text;
+  }
+
+  ["name","addr","company","companyAddr","cust","type","date","product"]
+    .forEach(id => el(id).addEventListener("input", buildText));
+  el("type").addEventListener("change", () => {
+    el("date").disabled = el("type").value !== "zum_datum";
+    buildText();
+  });
+
+  el("copyBtn").addEventListener("click", async () => {
+    const text = buildText();
+    await navigator.clipboard.writeText(text);
+    alert("Kopiert.");
+  });
+
+  el("downloadBtn").addEventListener("click", () => {
+    const text = buildText();
+    const blob = new Blob([text], {type: "text/plain;charset=utf-8"});
+    const a = document.createElement("a");
+    a.href = URL.createObjectURL(blob);
+    a.download = "kuendigung.txt";
+    a.click();
+    URL.revokeObjectURL(a.href);
+  });
+
+  el("resetBtn").addEventListener("click", () => {
+    ["name","addr","company","companyAddr","cust","date","product"].forEach(id => el(id).value = "");
+    el("type").value = "fristgerecht";
+    el("date").disabled = true;
+    buildText();
+  });
+
+  // init
+  el("date").disabled = true;
+  buildText();
+</script>
+</body>
+</html>
